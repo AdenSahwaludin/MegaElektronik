@@ -935,6 +935,17 @@
               <Icon name="lucide:file-text" class="w-3.5 h-3.5 text-gray-500" />
               <span>PDF</span>
             </button>
+            <button
+              v-if="!isIOSFlag && hasBluetooth"
+              @click="changePrinter(lastTransaction)"
+              :disabled="isFetchingTrx || isTrxFetchFailed || !lastTransaction || isPrintingStruk"
+              type="button"
+              class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs disabled:opacity-50"
+              title="Lupakan printer tersimpan dan pilih printer lain"
+            >
+              <Icon name="lucide:refresh-ccw" class="w-3.5 h-3.5 text-sky-600" />
+              <span>Ganti Printer</span>
+            </button>
           </div>
 
           <button
@@ -1003,6 +1014,16 @@
             >
               <Icon :name="isPrintingStruk ? 'lucide:loader-2' : 'lucide:bluetooth'" :class="['w-4 h-4', { 'animate-spin': isPrintingStruk }]" />
               <span>{{ isPrintingStruk ? 'Mencetak...' : 'Coba Lagi (Bluetooth)' }}</span>
+            </button>
+
+            <button
+              v-if="!isIOSFlag"
+              @click="changePrinter()"
+              :disabled="isPrintingStruk"
+              class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 active:scale-98 text-gray-800 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition border border-gray-300 cursor-pointer disabled:opacity-50"
+            >
+              <Icon name="lucide:refresh-ccw" class="w-4 h-4 text-gray-600" />
+              <span>Ganti Printer</span>
             </button>
 
             <button
@@ -1718,6 +1739,7 @@ const {
   closeFallbackModal: closeStrukFallback,
   printFallbackBrowser,
   retryBluetooth: retryStrukBluetooth,
+  changePrinter,
   openAppStore,
   hasBluetooth,
   isIOS: isIOSFlag,
