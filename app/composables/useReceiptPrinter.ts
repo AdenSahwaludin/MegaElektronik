@@ -13,6 +13,7 @@ import {
   isWebBluetoothSupported,
   isPrinterConnected,
   disconnectPrinter,
+  forgetSavedPrinter,
 } from "~/utils/bluetoothPrint";
 
 export function useReceiptPrinter() {
@@ -158,6 +159,19 @@ export function useReceiptPrinter() {
   };
 
   /**
+   * Ganti printer: lupakan printer tersimpan, lalu cetak transaksi ini
+   * sambil menampilkan pilihan perangkat.
+   */
+  const changePrinter = async (transaction?: any) => {
+    const trx = transaction || pendingTransaction.value;
+    forgetSavedPrinter();
+    isFallbackModalOpen.value = false;
+    if (trx) {
+      await printViaBluetooth(trx);
+    }
+  };
+
+  /**
    * Open Thermer app on Apple App Store
    */
   const openAppStore = () => {
@@ -184,6 +198,7 @@ export function useReceiptPrinter() {
     closeFallbackModal,
     printFallbackBrowser,
     retryBluetooth,
+    changePrinter,
     openAppStore,
     disconnectPrinter,
 
