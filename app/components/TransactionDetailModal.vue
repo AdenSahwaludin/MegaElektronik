@@ -226,6 +226,16 @@
             </button>
 
             <button
+              v-if="!isIOS"
+              @click="changePrinter()"
+              :disabled="isPrinting"
+              class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 active:scale-98 text-gray-800 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition border border-gray-300 cursor-pointer disabled:opacity-50"
+            >
+              <Icon name="lucide:refresh-ccw" class="w-4 h-4 text-gray-600" />
+              <span>Ganti Printer</span>
+            </button>
+
+            <button
               @click="printFallbackBrowser"
               class="w-full py-2.5 px-4 bg-gray-100 hover:bg-gray-200 active:scale-98 text-gray-800 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition border border-gray-200 cursor-pointer"
             >
@@ -263,6 +273,7 @@ const {
   closeFallbackModal,
   printFallbackBrowser,
   retryBluetooth,
+  changePrinter,
   openAppStore,
 } = useReceiptPrinter();
 
