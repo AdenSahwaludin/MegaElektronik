@@ -357,38 +357,89 @@ interface PrinterConnection {
 
 let cachedConnection: PrinterConnection | null = null;
 
+// ─── Printer Tersimpan ───────────────────────────────────────────────
+// Chrome mengingat perangkat Bluetooth yang pernah diberi izin untuk
+// situs ini. Simpan id + nama printer terakhir supaya setelah aplikasi
+// ditutup/dibuka lagi, printer yang sama bisa disambung lagi tanpa
+// menampilkan pilihan perangkat (lihat tryReconnectSavedPrinter).
+const SAVED_PRINTER_ID_KEY = "megaElektronik.printerDeviceId";
+const SAVED_PRINTER_NAME_KEY = "megaElektronik.printerDeviceName";
+
+function savePrinterDevice(device: any): void {
+  try {
+    if (device?.id) {
+      localStorage.setItem(SAVED_PRINTER_ID_KEY, device.id);
+    }
+    if (device?.name) {
+      localStorage.setItem(SAVED_PRINTER_NAME_KEY, device.name);
+    }
+  } catch {
+    // localStorage tidak tersedia — abaikan, cetak tetap jalan seperti biasa
+  }
+}
+
+function getSavedPrinterId(): string | null {
+  try {
+    return localStorage.getItem(SAVED_PRINTER_ID_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Connect to Bluetooth thermal printer.
- * MUST be called from a user gesture (click event).
+ * Lupakan printer tersimpan dan putuskan koneksi yang sedang aktif.
+ * Cetakan berikutnya akan menampilkan pilihan perangkat lagi.
  */
-export async function connectPrinter(): Promise<PrinterConnection> {
-  if (!isWebBluetoothSupported()) {
-    throw new Error(
-      "Browser ini tidak mendukung Web Bluetooth. Buka di Google Chrome (Android/PC) dan pastikan Bluetooth aktif."
-    );
+export function forgetSavedPrinter(): void {
+  disconnectPrinter();
+  try {
+    localStorage.removeItem(SAVED_PRINTER_ID_KEY);
+    localStorage.removeItem(SAVED_PRINTER_NAME_KEY);
+  } catch {
+    // abaikan
   }
+}
 
-  // Reuse cached connection if still active. Tidak pakai probe write 0 byte —
-  // sebagian firmware printer merespons aneh terhadap write kosong. Kalau
-  // koneksi ternyata sudah basi, sendBytes gagal dan cache dibuang (lihat
-  // printBluetoothReceipt) sehingga percobaan berikutnya konek fresh.
-  if (cachedConnection?.server?.connected) {
-    return cachedConnection;
+/**
+ * device.gatt.connect() dengan batas waktu. Dipakai di jalur sambung
+ * diam-diam: kalau printer mati / di luar jangkauan, jangan menggantung
+ * terlalu lama — lebih baik cepat jatuh ke pilihan perangkat manual
+ * selagi gestur klik pengguna masih berlaku.
+ */
+async function connectGattWithTimeout(device: any, timeoutMs = 7000): Promise<any> {
+  const connectPromise = device.gatt.connect();
+  // Cegah unhandled rejection kalau koneksi telat gagal setelah timeout
+  connectPromise.catch(() => {});
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      connectPromise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Timeout menyambung ke printer tersimpan")), timeoutMs);
+      }),
+    ]);
+  } catch (err) {
+    try {
+      device.gatt.disconnect();
+    } catch {
+      // abaikan
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  cachedConnection = null;
+}
 
-  // Request Bluetooth device - accept all devices that look like printers
-  const device = await (navigator as any).bluetooth.requestDevice({
-    // Accept any device - thermal printers often don't advertise standard services
-    acceptAllDevices: true,
-    optionalServices: PRINTER_SERVICE_UUIDS,
-  });
 
-  if (!device.gatt) {
-    throw new Error("Bluetooth GATT tidak tersedia di perangkat ini");
-  }
-
-  const server = await device.gatt.connect();
+/**
+ * Buka koneksi ke device yang sudah ditentukan (dari pilihan perangkat
+ * atau printer tersimpan) dan cari characteristic yang bisa ditulis.
+ * Koneksi yang berhasil disimpan di cache modul.
+ */
+async function openConnection(
+  device: any,
+  server: any
+): Promise<PrinterConnection> {
 
   // Try each known service UUID until we find one that works
   let characteristic: any = null;
@@ -458,6 +509,112 @@ export async function connectPrinter(): Promise<PrinterConnection> {
   });
 
   return cachedConnection;
+}
+
+/**
+ * Coba sambung lagi TANPA pilihan perangkat ke printer yang pernah
+ * dipakai di situs ini. navigator.bluetooth.getDevices() mengembalikan
+ * perangkat yang izinnya masih diingat Chrome, jadi setelah aplikasi
+ * ditutup dan dibuka lagi printer yang sama bisa disambung diam-diam.
+ * Mengembalikan null kalau tidak ada printer yang cocok / tidak
+ * terjangkau, supaya pemanggil jatuh ke pilihan perangkat manual.
+ */
+async function tryReconnectSavedPrinter(): Promise<PrinterConnection | null> {
+  const bluetooth = (navigator as any).bluetooth;
+  if (!bluetooth || typeof bluetooth.getDevices !== "function") {
+    return null;
+  }
+
+  let devices: any[] = [];
+  try {
+    devices = await bluetooth.getDevices();
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(devices) || devices.length === 0) {
+    return null;
+  }
+
+  const savedId = getSavedPrinterId();
+  let device: any = null;
+  if (savedId) {
+    device = devices.find((d: any) => d.id === savedId) || null;
+  } else if (devices.length === 1) {
+    // Belum ada printer tersimpan, tapi Chrome hanya mengingat satu
+    // perangkat untuk situs ini — hampir pasti itu printernya.
+    device = devices[0];
+  }
+  if (!device || !device.gatt) {
+    return null;
+  }
+
+  try {
+    const server = await connectGattWithTimeout(device);
+    const connection = await openConnection(device, server);
+    savePrinterDevice(device);
+    return connection;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Connect to Bluetooth thermal printer.
+ * MUST be called from a user gesture (click event).
+ *
+ * Urutan:
+ *  1. Pakai koneksi cache kalau masih tersambung.
+ *  2. Coba sambung diam-diam ke printer terakhir (tanpa pilihan perangkat).
+ *  3. Tampilkan pilihan perangkat — hanya kalau belum pernah ada printer
+ *     tersimpan, atau printer tersimpan sedang tidak terjangkau.
+ */
+export async function connectPrinter(): Promise<PrinterConnection> {
+  if (!isWebBluetoothSupported()) {
+    throw new Error(
+      "Browser ini tidak mendukung Web Bluetooth. Buka di Google Chrome (Android/PC) dan pastikan Bluetooth aktif."
+    );
+  }
+
+  // Reuse cached connection if still active. Tidak pakai probe write 0 byte —
+  // sebagian firmware printer merespons aneh terhadap write kosong. Kalau
+  // koneksi ternyata sudah basi, sendBytes gagal dan cache dibuang (lihat
+  // printBluetoothReceipt) sehingga percobaan berikutnya konek fresh.
+  if (cachedConnection?.server?.connected) {
+    return cachedConnection;
+  }
+  cachedConnection = null;
+
+  // Sambung diam-diam ke printer terakhir — tanpa pilihan perangkat
+  const reconnected = await tryReconnectSavedPrinter();
+  if (reconnected) {
+    return reconnected;
+  }
+
+  // Request Bluetooth device - accept all devices that look like printers
+  const device = await (navigator as any).bluetooth.requestDevice({
+    // Accept any device - thermal printers often don't advertise standard services
+    acceptAllDevices: true,
+    optionalServices: PRINTER_SERVICE_UUIDS,
+  });
+
+  if (!device.gatt) {
+    throw new Error("Bluetooth GATT tidak tersedia di perangkat ini");
+  }
+
+  const server = await device.gatt.connect();
+  const connection = await openConnection(device, server);
+  savePrinterDevice(device);
+  return connection;
+}
+
+/**
+ * Pilih printer baru secara manual: lupakan printer tersimpan, lalu
+ * tampilkan pilihan perangkat.
+ * MUST be called from a user gesture (click event).
+ */
+export async function selectNewPrinter(): Promise<PrinterConnection> {
+  forgetSavedPrinter();
+  return connectPrinter();
 }
 
 /**
