@@ -9,6 +9,7 @@ import {
 import { printBrowserReceipt } from "~/utils/browserPrint";
 import {
   printBluetoothReceipt,
+  printTestReceipt,
   printViaRawBT,
   isWebBluetoothSupported,
   isPrinterConnected,
@@ -172,6 +173,29 @@ export function useReceiptPrinter() {
   };
 
   /**
+   * Test print pendek (hemat kertas) untuk cek koneksi printer.
+   * Mengembalikan { ok } supaya pemanggil bisa menampilkan status.
+   */
+  const printTest = async (): Promise<{ ok: boolean; error?: string }> => {
+    if (isPrinting.value) {
+      return { ok: false, error: "Sedang mencetak, tunggu sebentar." };
+    }
+    isPrinting.value = true;
+    printError.value = null;
+    try {
+      await printTestReceipt();
+      return { ok: true };
+    } catch (err: any) {
+      const message =
+        err?.message || "Gagal koneksi Bluetooth. Pastikan Bluetooth aktif dan pilih printer.";
+      printError.value = message;
+      return { ok: false, error: message };
+    } finally {
+      isPrinting.value = false;
+    }
+  };
+
+  /**
    * Open Thermer app on Apple App Store
    */
   const openAppStore = () => {
@@ -199,6 +223,7 @@ export function useReceiptPrinter() {
     printFallbackBrowser,
     retryBluetooth,
     changePrinter,
+    printTest,
     openAppStore,
     disconnectPrinter,
 
