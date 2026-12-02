@@ -10,6 +10,7 @@ import { printBrowserReceipt } from "~/utils/browserPrint";
 import {
   printBluetoothReceipt,
   printTestReceipt,
+  getLastPrinterConnectDiag,
   printViaRawBT,
   isWebBluetoothSupported,
   isPrinterConnected,
@@ -176,7 +177,7 @@ export function useReceiptPrinter() {
    * Test print pendek (hemat kertas) untuk cek koneksi printer.
    * Mengembalikan { ok } supaya pemanggil bisa menampilkan status.
    */
-  const printTest = async (): Promise<{ ok: boolean; error?: string }> => {
+  const printTest = async (): Promise<{ ok: boolean; error?: string; diag?: string }> => {
     if (isPrinting.value) {
       return { ok: false, error: "Sedang mencetak, tunggu sebentar." };
     }
@@ -184,12 +185,12 @@ export function useReceiptPrinter() {
     printError.value = null;
     try {
       await printTestReceipt();
-      return { ok: true };
+      return { ok: true, diag: getLastPrinterConnectDiag() };
     } catch (err: any) {
       const message =
         err?.message || "Gagal koneksi Bluetooth. Pastikan Bluetooth aktif dan pilih printer.";
       printError.value = message;
-      return { ok: false, error: message };
+      return { ok: false, error: message, diag: getLastPrinterConnectDiag() };
     } finally {
       isPrinting.value = false;
     }
