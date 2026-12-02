@@ -8,6 +8,7 @@ import TopProductsChart from '../components/charts/TopProductsChart.vue'
 import PriceDistributionChart from '../components/charts/PriceDistributionChart.vue'
 import MarginBarChart from '../components/charts/MarginBarChart.vue'
 import { matchesCategory, matchesJenis } from '../utils/categoryJenis'
+import { useReceiptPrinter } from '~/composables/useReceiptPrinter'
 
 definePageMeta({
   layout: "default",
@@ -15,6 +16,19 @@ definePageMeta({
 
 const { formatCurrency } = useCurrency()
 const dataCacheStore = useDataCacheStore()
+
+// ── Test Print (cek koneksi printer Bluetooth, cetakan pendek hemat kertas) ──
+const { printTest, isPrinting: isTestPrinting } = useReceiptPrinter()
+const testPrintStatus = ref('')
+const testPrintOk = ref(false)
+const handleTestPrint = async () => {
+  testPrintStatus.value = ''
+  const result = await printTest()
+  testPrintOk.value = result.ok
+  testPrintStatus.value = result.ok
+    ? 'Test print terkirim ke printer.'
+    : (result.error || 'Gagal test print.')
+}
 
 const formatModel = (model?: string | null) => {
   if (!model) return ''
@@ -284,6 +298,18 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
           </h1>
 
           <div class="flex flex-wrap items-center gap-2">
+            <button
+              @click="handleTestPrint"
+              :disabled="isTestPrinting"
+              type="button"
+              class="px-4 py-2 bg-sky-600 hover:bg-sky-700 disabled:bg-sky-400 text-white rounded-lg text-sm font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer shadow-sm disabled:cursor-not-allowed"
+              title="Cetak struk percobaan pendek ke printer Bluetooth"
+            >
+              <Icon :name="isTestPrinting ? 'lucide:loader-2' : 'lucide:printer'" :class="['w-4 h-4', { 'animate-spin': isTestPrinting }]" />
+              <span>{{ isTestPrinting ? 'Mencetak...' : 'Test Print' }}</span>
+            </button>
+            <span v-if="testPrintStatus" :class="testPrintOk ? 'text-emerald-600' : 'text-red-600'" class="text-xs font-semibold">{{ testPrintStatus }}</span>
+
             <div class="flex items-center gap-2">
               <label class="text-sm font-semibold text-gray-700">Periode:</label>
               <select
