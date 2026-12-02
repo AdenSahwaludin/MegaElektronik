@@ -365,6 +365,15 @@ let cachedConnection: PrinterConnection | null = null;
 const SAVED_PRINTER_ID_KEY = "megaElektronik.printerDeviceId";
 const SAVED_PRINTER_NAME_KEY = "megaElektronik.printerDeviceName";
 
+// Hasil/alasan percobaan reconnect terakhir — ditampilkan oleh tombol
+// Test Print di halaman Analitik supaya penyebab jatuhnya ke picker
+// kelihatan, bukan ditelan diam-diam.
+let lastPrinterConnectDiag = "";
+
+export function getLastPrinterConnectDiag(): string {
+  return lastPrinterConnectDiag;
+}
+
 function savePrinterDevice(device: any): void {
   try {
     if (device?.id) {
@@ -522,29 +531,44 @@ async function openConnection(
 async function tryReconnectSavedPrinter(): Promise<PrinterConnection | null> {
   const bluetooth = (navigator as any).bluetooth;
   if (!bluetooth || typeof bluetooth.getDevices !== "function") {
+    lastPrinterConnectDiag = "getDevices tidak tersedia di browser ini";
     return null;
   }
 
   let devices: any[] = [];
   try {
     devices = await bluetooth.getDevices();
-  } catch {
+  } catch (e: any) {
+    lastPrinterConnectDiag = `getDevices error: ${e?.message || e}`;
     return null;
   }
   if (!Array.isArray(devices) || devices.length === 0) {
+    lastPrinterConnectDiag =
+      "Chrome tidak mengingat perangkat Bluetooth apa pun untuk situs ini";
     return null;
   }
 
   const savedId = getSavedPrinterId();
   let device: any = null;
+  let idNote = "";
   if (savedId) {
     device = devices.find((d: any) => d.id === savedId) || null;
+    if (!device && devices.length === 1) {
+      // Id tersimpan tidak cocok (kemungkinan id izin di-regenerate oleh
+      // Chrome), tapi Chrome hanya mengingat satu perangkat untuk situs
+      // ini — hampir pasti itu printernya, pakai itu.
+      device = devices[0];
+      idNote = " (id tersimpan berubah)";
+    }
   } else if (devices.length === 1) {
     // Belum ada printer tersimpan, tapi Chrome hanya mengingat satu
     // perangkat untuk situs ini — hampir pasti itu printernya.
     device = devices[0];
   }
   if (!device || !device.gatt) {
+    lastPrinterConnectDiag = savedId
+      ? `Printer tersimpan tidak ditemukan di daftar Chrome (ditemukan ${devices.length} perangkat)`
+      : `Belum ada printer tersimpan dan Chrome mengingat ${devices.length} perangkat`;
     return null;
   }
 
@@ -552,8 +576,10 @@ async function tryReconnectSavedPrinter(): Promise<PrinterConnection | null> {
     const server = await connectGattWithTimeout(device);
     const connection = await openConnection(device, server);
     savePrinterDevice(device);
+    lastPrinterConnectDiag = `Tersambung diam-diam ke ${device.name || "printer"}${idNote}`;
     return connection;
-  } catch {
+  } catch (e: any) {
+    lastPrinterConnectDiag = `Printer ada di daftar Chrome tapi gagal tersambung: ${e?.message || e}`;
     return null;
   }
 }
@@ -575,11 +601,14 @@ export async function connectPrinter(): Promise<PrinterConnection> {
     );
   }
 
+  lastPrinterConnectDiag = "";
+
   // Reuse cached connection if still active. Tidak pakai probe write 0 byte —
   // sebagian firmware printer merespons aneh terhadap write kosong. Kalau
   // koneksi ternyata sudah basi, sendBytes gagal dan cache dibuang (lihat
   // printBluetoothReceipt) sehingga percobaan berikutnya konek fresh.
   if (cachedConnection?.server?.connected) {
+    lastPrinterConnectDiag = "Koneksi printer masih aktif (cache)";
     return cachedConnection;
   }
   cachedConnection = null;
@@ -589,6 +618,10 @@ export async function connectPrinter(): Promise<PrinterConnection> {
   if (reconnected) {
     return reconnected;
   }
+
+  lastPrinterConnectDiag = lastPrinterConnectDiag
+    ? `${lastPrinterConnectDiag} → jatuh ke pilihan perangkat (picker)`
+    : "Jatuh ke pilihan perangkat (picker)";
 
   // Request Bluetooth device - accept all devices that look like printers
   const device = await (navigator as any).bluetooth.requestDevice({
@@ -604,6 +637,7 @@ export async function connectPrinter(): Promise<PrinterConnection> {
   const server = await device.gatt.connect();
   const connection = await openConnection(device, server);
   savePrinterDevice(device);
+  lastPrinterConnectDiag += " → printer dipilih manual & disimpan";
   return connection;
 }
 
