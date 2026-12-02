@@ -21,13 +21,16 @@ const dataCacheStore = useDataCacheStore()
 const { printTest, isPrinting: isTestPrinting } = useReceiptPrinter()
 const testPrintStatus = ref('')
 const testPrintOk = ref(false)
+const testPrintDiag = ref('')
 const handleTestPrint = async () => {
   testPrintStatus.value = ''
+  testPrintDiag.value = ''
   const result = await printTest()
   testPrintOk.value = result.ok
   testPrintStatus.value = result.ok
     ? 'Test print terkirim ke printer.'
     : (result.error || 'Gagal test print.')
+  testPrintDiag.value = result.diag || ''
 }
 
 const formatModel = (model?: string | null) => {
@@ -309,6 +312,7 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
               <span>{{ isTestPrinting ? 'Mencetak...' : 'Test Print' }}</span>
             </button>
             <span v-if="testPrintStatus" :class="testPrintOk ? 'text-emerald-600' : 'text-red-600'" class="text-xs font-semibold">{{ testPrintStatus }}</span>
+            <span v-if="testPrintDiag" class="text-xs text-gray-500 w-full">Info koneksi: {{ testPrintDiag }}</span>
 
             <div class="flex items-center gap-2">
               <label class="text-sm font-semibold text-gray-700">Periode:</label>
