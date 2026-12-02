@@ -660,6 +660,45 @@ export async function printBluetoothReceipt(transaction: any): Promise<void> {
 }
 
 /**
+ * Cetak tes pendek untuk cek koneksi printer — sengaja dibuat sependek
+ * mungkin supaya hemat kertas (tanpa logo, tanpa daftar item).
+ * Must be called from a user click event handler.
+ */
+export async function printTestReceipt(): Promise<void> {
+  const connection = await connectPrinter();
+  const bytes: number[] = [];
+
+  const add = (...cmds: number[][]) => {
+    for (const cmd of cmds) {
+      bytes.push(...cmd);
+    }
+  };
+
+  const line = (str: string) => {
+    bytes.push(...encodeText(str));
+    add(CMD.LF);
+  };
+
+  add(CMD.INIT);
+  add(CMD.ALIGN_CENTER, CMD.BOLD_ON);
+  line("MEGA ELEKTRONIK");
+  add(CMD.BOLD_OFF);
+  line("TEST PRINT");
+  line(formatReceiptDate(new Date()));
+  add(CMD.FEED_3);
+  add(CMD.CUT);
+
+  try {
+    await sendBytes(connection.characteristic, new Uint8Array(bytes));
+  } catch (err) {
+    // Sama seperti printBluetoothReceipt: buang cache yang basi supaya
+    // percobaan berikutnya konek fresh.
+    cachedConnection = null;
+    throw err;
+  }
+}
+
+/**
  * Print receipt via RawBT app on Android (via official intent / custom scheme)
  */
 export function printViaRawBT(transaction: any): boolean {
