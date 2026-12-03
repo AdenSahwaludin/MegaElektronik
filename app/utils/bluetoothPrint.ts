@@ -528,6 +528,57 @@ async function openConnection(
  * Mengembalikan null kalau tidak ada printer yang cocok / tidak
  * terjangkau, supaya pemanggil jatuh ke pilihan perangkat manual.
  */
+/**
+ * Tunggu sampai printer benar-benar terdeteksi memancarkan sinyal
+ * (advertisement) sebelum mencoba GATT connect. Perangkat dari
+ * getDevices() yang langsung di-connect sering gagal dengan
+ * "Bluetooth Device is no longer in range" kalau Chrome belum
+ * mendengar sinyalnya — pola ini yang dipakai contoh resmi Chrome
+ * (watchAdvertisements dulu, baru connect). Mengembalikan false
+ * kalau watchAdvertisements tidak tersedia atau sinyal tidak
+ * muncul sampai timeout.
+ */
+async function waitForPrinterAdvertisement(
+  device: any,
+  timeoutMs = 10000,
+): Promise<boolean> {
+  if (typeof device.watchAdvertisements !== "function") {
+    return false;
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (seen: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        device.removeEventListener?.("advertisementreceived", onAdvertisement);
+      } catch {
+        // abaikan
+      }
+      try {
+        device.unwatchAdvertisements?.();
+      } catch {
+        // abaikan
+      }
+      resolve(seen);
+    };
+    const onAdvertisement = () => finish(true);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    try {
+      device.addEventListener("advertisementreceived", onAdvertisement);
+    } catch {
+      finish(false);
+      return;
+    }
+    try {
+      Promise.resolve(device.watchAdvertisements()).catch(() => finish(false));
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 async function tryReconnectSavedPrinter(): Promise<PrinterConnection | null> {
   const bluetooth = (navigator as any).bluetooth;
   if (!bluetooth || typeof bluetooth.getDevices !== "function") {
@@ -573,10 +624,23 @@ async function tryReconnectSavedPrinter(): Promise<PrinterConnection | null> {
   }
 
   try {
+    // Dengar dulu sinyal printer-nya — connect langsung ke perangkat
+    // dari getDevices() sering gagal "no longer in range" walau
+    // printer sebenarnya nyala dan dekat.
+    let viaWatch = false;
+    if (typeof device.watchAdvertisements === "function") {
+      const seen = await waitForPrinterAdvertisement(device);
+      if (!seen) {
+        lastPrinterConnectDiag =
+          "Printer ada di daftar Chrome tapi sinyalnya tidak terdeteksi dalam 10 detik";
+        return null;
+      }
+      viaWatch = true;
+    }
     const server = await connectGattWithTimeout(device);
     const connection = await openConnection(device, server);
     savePrinterDevice(device);
-    lastPrinterConnectDiag = `Tersambung diam-diam ke ${device.name || "printer"}${idNote}`;
+    lastPrinterConnectDiag = `Tersambung diam-diam ke ${device.name || "printer"}${idNote}${viaWatch ? " (via sinyal iklan)" : ""}`;
     return connection;
   } catch (e: any) {
     lastPrinterConnectDiag = `Printer ada di daftar Chrome tapi gagal tersambung: ${e?.message || e}`;
