@@ -7,7 +7,6 @@ import RevenueTrendChart from '../components/charts/RevenueTrendChart.vue'
 import TopProductsChart from '../components/charts/TopProductsChart.vue'
 import PriceDistributionChart from '../components/charts/PriceDistributionChart.vue'
 import MarginBarChart from '../components/charts/MarginBarChart.vue'
-import { matchesCategory, matchesJenis } from '../utils/categoryJenis'
 import { useReceiptPrinter } from '~/composables/useReceiptPrinter'
 
 definePageMeta({
@@ -57,86 +56,10 @@ const lowStockProducts = computed(() => {
     if (!isActive) return false
     if (p.stock === null || p.stock === undefined) return false
 
-    const stock = Number(p.stock)
-
-    // 1. AC
-    // - AC 0.5 PK: minimal < 3 (stock > 0 && stock < 3)
-    // - AC 1 PK: minimal 1 atau = 0 (stock === 1 || stock === 0)
-    if (matchesCategory(p, 'AC')) {
-      if (matchesJenis(p, 'AC', '0,5 PK')) {
-        return stock > 0 && stock < 3
-      }
-      if (matchesJenis(p, 'AC', '1 PK')) {
-        return stock === 1 || stock === 0
-      }
-      return false
-    }
-
-    // Untuk produk selain AC 1 PK, abaikan yang stoknya 0 / habis
-    if (stock <= 0) return false
-
-    // 2. Kipas: minimal < 3
-    if (matchesCategory(p, 'Kipas')) {
-      return stock < 3
-    }
-
-    // 3. Blender: minimal < 2
-    if (matchesCategory(p, 'Blender')) {
-      return stock < 2
-    }
-
-    // 4. Dispenser: minimal < 2
-    if (matchesCategory(p, 'Dispenser')) {
-      return stock < 2
-    }
-
-    // 5. Exhaust: minimal < 3
-    if (matchesCategory(p, 'Exhaust')) {
-      return stock < 3
-    }
-
-    // 6. Kompor: minimal 2 (stok <= 2)
-    if (matchesCategory(p, 'Kompor')) {
-      return stock <= 2
-    }
-
-    // 7. Mesin cuci: minimal 1 (stok <= 1)
-    if (matchesCategory(p, 'Mesin cuci')) {
-      return stock <= 1
-    }
-
-    // 8. Kulkas: minimal 1 (stok <= 1)
-    if (matchesCategory(p, 'Kulkas')) {
-      return stock <= 1
-    }
-
-    // 9. Rice cooker: minimal 2 (stok <= 2)
-    if (matchesCategory(p, 'Rice cooker') || matchesCategory(p, 'magic')) {
-      return stock <= 2
-    }
-
-    // 10. Setrika: minimal 2 (stok <= 2)
-    if (matchesCategory(p, 'Setrika')) {
-      return stock <= 2
-    }
-
-    // 11. Speaker: minimal 1 (stok <= 1)
-    if (matchesCategory(p, 'Speaker')) {
-      return stock <= 1
-    }
-
-    // 12. Teko: minimal 2 (stok <= 2)
-    if (matchesCategory(p, 'Teko')) {
-      return stock <= 2
-    }
-
-    // 13. TV: minimal 1 (stok <= 1)
-    if (matchesCategory(p, 'TV')) {
-      return stock <= 1
-    }
-
-    // Kategori lain di luar aturan di atas tidak dimasukkan
-    return false
+    // Stok menipis (aturan seragam, keputusan Aden 2026-12-06):
+    // semua kategori tanpa kecuali - sisa <= 1 dianggap menipis,
+    // termasuk stok 0 (habis).
+    return Number(p.stock) <= 1
   })
 })
 
