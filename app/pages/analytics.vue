@@ -46,7 +46,7 @@ const formatModel = (model?: string | null) => {
   return trimmed
 }
 
-const lowStockProducts = computed(() => {
+const activeProductsWithStock = computed(() => {
   return (dataCacheStore.products || []).filter((p: any) => {
     const isActive =
       p.isActive !== false &&
@@ -55,13 +55,33 @@ const lowStockProducts = computed(() => {
       p.isActive !== '0'
     if (!isActive) return false
     if (p.stock === null || p.stock === undefined) return false
-
-    // Stok menipis (keputusan Aden 2026-12-06): semua kategori seragam -
-    // hanya sisa 1 yang dianggap menipis. Stok 0 (habis) tidak termasuk,
-    // sudah ada daftarnya sendiri di halaman Produk.
-    return Number(p.stock) > 0 && Number(p.stock) <= 1
+    return true
   })
 })
+
+// Stok menipis (keputusan Aden 2026-12-06): semua kategori seragam -
+// hanya sisa 1 yang dianggap menipis.
+const lowStockProducts = computed(() =>
+  activeProductsWithStock.value
+    .filter((p: any) => Number(p.stock) > 0 && Number(p.stock) <= 1)
+    .sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
+)
+
+// Stok habis (sisa 0) - ditampilkan terpisah dari yang menipis.
+const outOfStockProducts = computed(() =>
+  activeProductsWithStock.value
+    .filter((p: any) => Number(p.stock) === 0)
+    .sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
+)
+
+// Nama tampilan untuk daftar stok: nama + merek + model (yang belum tercantum).
+const stockDisplayName = (p: any) => {
+  let str = p.name || ''
+  if (p.brand && p.brand.trim() !== '' && p.brand !== 'No Brand' && !str.toLowerCase().includes(p.brand.toLowerCase())) str += ' ' + p.brand
+  const model = formatModel(p.model)
+  if (model && !str.toLowerCase().includes(model.toLowerCase())) str += ' ' + model
+  return str
+}
 
 // State
 const dateRange = ref('month')
@@ -199,21 +219,44 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
           leave-to-class="opacity-0 -translate-y-4"
         >
           <div
-            v-if="lowStockProducts.length > 0"
-            class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 text-sm text-amber-800 flex flex-col gap-1.5 shadow-sm"
+            v-if="lowStockProducts.length > 0 || outOfStockProducts.length > 0"
+            class="flex flex-col gap-3 mb-6"
           >
-            <div class="flex items-center gap-2 font-bold text-amber-900">
-              <Icon name="lucide:alert-triangle" class="w-5 h-5 text-amber-600 shrink-0" />
-              <span>Ada {{ lowStockProducts.length }} produk stok menipis!</span>
+            <div
+              v-if="lowStockProducts.length > 0"
+              class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 shadow-sm"
+            >
+              <div class="flex items-center gap-2 font-bold text-amber-900 mb-2.5">
+                <Icon name="lucide:alert-triangle" class="w-5 h-5 text-amber-600 shrink-0" />
+                <span>Stok menipis \u2014 {{ lowStockProducts.length }} produk</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="p in lowStockProducts"
+                  :key="p.id || p.name"
+                  class="bg-white/70 border border-amber-200 rounded-full px-2.5 py-1 text-xs font-medium text-amber-800"
+                >
+                  {{ stockDisplayName(p) }} <span class="text-amber-500">(sisa {{ p.stock }})</span>
+                </span>
+              </div>
             </div>
-            <div class="text-xs text-amber-700 font-medium pb-0.5">
-              Produk menipis: {{ lowStockProducts.map((p: any) => {
-                let str = p.name || '';
-                if (p.brand && p.brand.trim() !== '' && p.brand !== 'No Brand' && !str.toLowerCase().includes(p.brand.toLowerCase())) str += ' ' + p.brand;
-                if (p.model && p.model.trim() !== '' && p.model !== '-' && p.model.toLowerCase() !== 'standar' && p.model.toLowerCase() !== 'standard' && !str.toLowerCase().includes(p.model.toLowerCase())) str += ' ' + p.model;
-                str += ` (sisa ${p.stock ?? 0})`;
-                return str;
-              }).join(', ') }}
+            <div
+              v-if="outOfStockProducts.length > 0"
+              class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800 shadow-sm"
+            >
+              <div class="flex items-center gap-2 font-bold text-red-900 mb-2.5">
+                <Icon name="lucide:alert-octagon" class="w-5 h-5 text-red-600 shrink-0" />
+                <span>Stok habis \u2014 {{ outOfStockProducts.length }} produk</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="p in outOfStockProducts"
+                  :key="p.id || p.name"
+                  class="bg-white/70 border border-red-200 rounded-full px-2.5 py-1 text-xs font-medium text-red-800"
+                >
+                  {{ stockDisplayName(p) }}
+                </span>
+              </div>
             </div>
           </div>
         </Transition>
