@@ -56,10 +56,10 @@ const lowStockProducts = computed(() => {
     if (!isActive) return false
     if (p.stock === null || p.stock === undefined) return false
 
-    // Stok menipis (aturan seragam, keputusan Aden 2026-12-06):
-    // semua kategori tanpa kecuali - sisa <= 1 dianggap menipis,
-    // termasuk stok 0 (habis).
-    return Number(p.stock) <= 1
+    // Stok menipis (keputusan Aden 2026-12-06): semua kategori seragam -
+    // hanya sisa 1 yang dianggap menipis. Stok 0 (habis) tidak termasuk,
+    // sudah ada daftarnya sendiri di halaman Produk.
+    return Number(p.stock) > 0 && Number(p.stock) <= 1
   })
 })
 
