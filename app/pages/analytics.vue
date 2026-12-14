@@ -74,6 +74,11 @@ const outOfStockProducts = computed(() =>
     .sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
 )
 
+// Kotak stok menipis/habis bisa dilipat (permintaan Aden 2026-12-14);
+// bawaan tertutup supaya tidak memenuhi tampilan Analitik.
+const showLowStock = ref(false)
+const showOutOfStock = ref(false)
+
 // Nama tampilan untuk daftar stok: nama + merek + model (yang belum tercantum).
 const stockDisplayName = (p: any) => {
   let str = p.name || ''
@@ -226,11 +231,21 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
               v-if="lowStockProducts.length > 0"
               class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 shadow-sm"
             >
-              <div class="flex items-center gap-2 font-bold text-amber-900 mb-2.5">
+              <button
+                type="button"
+                @click="showLowStock = !showLowStock"
+                class="flex items-center gap-2 font-bold text-amber-900 w-full text-left cursor-pointer"
+                :class="showLowStock ? 'mb-2.5' : ''"
+              >
                 <Icon name="lucide:alert-triangle" class="w-5 h-5 text-amber-600 shrink-0" />
-                <span>Stok menipis \u2014 {{ lowStockProducts.length }} produk</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
+                <span>Stok menipis — {{ lowStockProducts.length }} produk</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-5 h-5 text-amber-600 shrink-0 ml-auto transition-transform"
+                  :class="showLowStock ? 'rotate-180' : ''"
+                />
+              </button>
+              <div v-show="showLowStock" class="flex flex-wrap gap-1.5">
                 <span
                   v-for="p in lowStockProducts"
                   :key="p.id || p.name"
@@ -244,11 +259,21 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
               v-if="outOfStockProducts.length > 0"
               class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800 shadow-sm"
             >
-              <div class="flex items-center gap-2 font-bold text-red-900 mb-2.5">
+              <button
+                type="button"
+                @click="showOutOfStock = !showOutOfStock"
+                class="flex items-center gap-2 font-bold text-red-900 w-full text-left cursor-pointer"
+                :class="showOutOfStock ? 'mb-2.5' : ''"
+              >
                 <Icon name="lucide:alert-octagon" class="w-5 h-5 text-red-600 shrink-0" />
-                <span>Stok habis \u2014 {{ outOfStockProducts.length }} produk</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
+                <span>Stok habis — {{ outOfStockProducts.length }} produk</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-5 h-5 text-red-600 shrink-0 ml-auto transition-transform"
+                  :class="showOutOfStock ? 'rotate-180' : ''"
+                />
+              </button>
+              <div v-show="showOutOfStock" class="flex flex-wrap gap-1.5">
                 <span
                   v-for="p in outOfStockProducts"
                   :key="p.id || p.name"
