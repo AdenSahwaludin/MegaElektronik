@@ -59,11 +59,15 @@ const activeProductsWithStock = computed(() => {
   })
 })
 
-// Stok menipis (keputusan Aden 2026-12-06): semua kategori seragam -
-// hanya sisa 1 yang dianggap menipis.
+// Stok menipis (keputusan Aden 2026-12-06): hanya sisa 1 yang dianggap menipis.
+// Pengecualian (keputusan Aden 2026-12-15): kulkas & TV sisa 1 dianggap
+// normal, tidak masuk daftar menipis — keduanya hanya tampil saat habis
+// (stok 0) di kotak Stok habis.
+const isKulkasOrTv = (p: any) => /^(kulkas|tv)\b/i.test((p.name || '').trim())
+
 const lowStockProducts = computed(() =>
   activeProductsWithStock.value
-    .filter((p: any) => Number(p.stock) > 0 && Number(p.stock) <= 1)
+    .filter((p: any) => Number(p.stock) > 0 && Number(p.stock) <= 1 && !isKulkasOrTv(p))
     .sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''))
 )
 
