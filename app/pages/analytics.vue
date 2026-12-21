@@ -92,6 +92,22 @@ const stockDisplayName = (p: any) => {
   return str
 }
 
+// Non-aktifkan produk habis (stok 0)
+const deactivatingIds = ref<number[]>([])
+
+const deactivateProduct = async (p: any) => {
+  if (!confirm(`Non-aktifkan "${getProductDisplayName(p)}"?`)) return
+  deactivatingIds.value.push(p.id)
+  try {
+    const res: any = await $fetch(`/api/products/${p.id}/deactivate`, { method: 'PATCH' })
+    dataCacheStore.updateLocalProduct(res.product)
+  } catch (error: any) {
+    alert(error?.data?.statusMessage || 'Gagal menonaktifkan produk')
+  } finally {
+    deactivatingIds.value = deactivatingIds.value.filter((id) => id !== p.id)
+  }
+}
+
 // State
 const dateRange = ref('month')
 const startDate = ref('')
@@ -455,6 +471,48 @@ watch([dateRange, startDate, endDate, startMonth, endMonth], () => {
               Pola Hari Transaksi
             </h3>
             <TopProductsChart v-if="heatmapData" :labels="heatmapData.days.labels" :data="heatmapData.days.data" label="Jumlah Transaksi" />
+          </div>
+
+          <!-- Out of Stock Products -> Non Aktif -->
+          <div class="bg-white p-6 rounded-xl shadow-sm col-span-1 lg:col-span-2">
+            <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <Icon name="lucide:package-x" class="w-5 h-5 text-gray-500" />
+              Produk Habis ({{ outOfStockProducts.length }})
+            </h3>
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 text-gray-600 font-bold border-b sticky top-0">
+                  <tr>
+                    <th class="px-4 py-3">Nama Produk</th>
+                    <th class="px-4 py-3 text-right">Stok</th>
+                    <th class="px-4 py-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  <tr v-for="p in outOfStockProducts" :key="p.id" class="hover:bg-gray-50 transition">
+                    <td class="px-4 py-3 font-semibold text-gray-800">
+                      <div>{{ getProductDisplayName(p) }}</div>
+                      <div v-if="formatModel(p.model)" class="text-xs text-gray-500 font-normal mt-0.5">
+                        {{ formatModel(p.model) }}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3 text-right text-red-600 font-bold">{{ p.stock ?? 0 }}</td>
+                    <td class="px-4 py-3 text-center">
+                      <button
+                        class="px-3 py-1.5 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-bold transition disabled:opacity-50"
+                        :disabled="deactivatingIds.includes(p.id)"
+                        @click="deactivateProduct(p)"
+                      >
+                        {{ deactivatingIds.includes(p.id) ? 'Memproses...' : 'Non Aktif' }}
+                      </button>
+                    </td>
+                  </tr>
+                  <tr v-if="outOfStockProducts.length === 0">
+                    <td colspan="3" class="px-4 py-10 text-center text-gray-400">Tidak ada produk habis yang masih aktif ✨</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <!-- Problem Products Table -->
