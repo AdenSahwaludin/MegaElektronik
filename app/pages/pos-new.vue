@@ -103,7 +103,7 @@
         ref="productListScrollRef"
         class="flex-1 overflow-y-auto px-2 sm:px-3 lg:px-5 pt-3 overscroll-contain touch-pan-y"
         :style="{ 
-          paddingBottom: `${(cartStore.items.length > 0 ? 100 : 24) + keyboardHeight}px`,
+          paddingBottom: `${(cartStore.items.length > 0 ? cartBarHeight + 16 : 24) + keyboardHeight}px`,
           transition: 'padding-bottom 300ms cubic-bezier(0.16, 1, 0.3, 1)'
         }"
       >
@@ -340,6 +340,7 @@
 
     <!-- ═══════════════ Floating Bottom Controls ═══════════════ -->
     <div
+      ref="cartBarWrapper"
       class="absolute bottom-0 left-0 right-0 z-40 px-3 lg:px-5 pb-3 pointer-events-none"
       :style="{ 
         transform: `translateY(-${keyboardHeight}px)`,
@@ -362,10 +363,11 @@
             v-if="cartStore.items.length > 0"
             class="bg-white/90 backdrop-blur-xl rounded-2xl shadow-[0_-2px_25px_rgba(0,0,0,0.08)] border border-white/60 px-4 py-3"
           >
-            <div class="flex items-center justify-between gap-3">
+            <!-- Mobile: 2 baris (info + bayar, lalu aksi harga). md ke atas: 1 baris -->
+            <div class="flex flex-wrap md:flex-nowrap items-center gap-x-2 gap-y-2.5 md:gap-x-3">
               <!-- Left: Cart Info -->
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="bg-orange-100 text-orange-600 rounded-xl p-2 shrink-0">
+              <div class="order-1 flex-1 flex items-center gap-3 min-w-0">
+                <div class="hidden min-[390px]:block bg-orange-100 text-orange-600 rounded-xl p-2 shrink-0">
                   <Icon name="lucide:shopping-bag" class="w-5 h-5" />
                 </div>
                 <div class="min-w-0">
@@ -380,13 +382,13 @@
                   </p>
                 </div>
               </div>
-              <!-- Right: Actions -->
-              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <!-- Aksi harga & clear: baris kedua di mobile -->
+              <div class="order-3 md:order-2 w-full md:w-auto flex items-center gap-1.5 sm:gap-2 md:shrink-0">
                 <!-- Pas harga item terakhir -->
                 <button
                   v-if="lastCartItem"
                   @click="pasLastItem"
-                  class="px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 border border-emerald-200 hover:border-emerald-400 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                  class="px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 border border-emerald-200 hover:border-emerald-400 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex-1 md:flex-none flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer"
                   :title="`Harga pas item terakhir (${lastCartItem.productName}): ${formatCurrency(lastCartItem.fixedPrice || lastCartItem.askingPrice)}`"
                 >
                   <Icon name="lucide:badge-check" class="w-4 h-4" />
@@ -396,7 +398,7 @@
                 <button
                   v-if="lastCartItem && lastCartItem.servicePrice"
                   @click="serviceLastItem"
-                  class="px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200 hover:border-blue-400 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                  class="px-2.5 sm:px-3 lg:px-4 py-2 sm:py-2.5 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200 hover:border-blue-400 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex-1 md:flex-none flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer"
                   :title="`Harga teknisi item terakhir (${lastCartItem.productName}): ${formatCurrency(lastCartItem.servicePrice)}`"
                 >
                   <Icon name="lucide:wrench" class="w-4 h-4" />
@@ -405,12 +407,15 @@
                 <!-- Clear keranjang -->
                 <button
                   @click="handleClearCart"
-                  class="px-2.5 sm:px-3 lg:px-3.5 py-2 sm:py-2.5 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 border border-red-200 hover:border-red-300 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                  class="px-2.5 sm:px-3 lg:px-3.5 py-2 sm:py-2.5 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 border border-red-200 hover:border-red-300 font-bold text-xs lg:text-sm rounded-xl transition-all active:scale-95 flex-1 md:flex-none flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer"
                   title="Kosongkan Keranjang"
                 >
                   <Icon name="lucide:trash-2" class="w-4 h-4" />
                   <span>Clear</span>
                 </button>
+              </div>
+              <!-- Keranjang & Bayar -->
+              <div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <!-- Buka Drawer Keranjang -->
                 <button
                   @click="showCartDrawer = true"
@@ -710,7 +715,7 @@
           transform: `translateY(-${keyboardHeight}px)`,
           transition: 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
           // Naik ke atas bar keranjang saat bar tampil, supaya tidak menutupinya
-          bottom: `calc(${cartStore.items.length > 0 ? '7.5rem' : '1.5rem'} + env(safe-area-inset-bottom))`
+          bottom: cartStore.items.length > 0 ? `${cartBarHeight + 12}px` : 'calc(1.5rem + env(safe-area-inset-bottom))'
         }"
       >
         <Icon name="lucide:check-circle" class="w-4 h-4 text-green-400 shrink-0" />
@@ -1784,6 +1789,22 @@ const updateViewport = () => {
   }
 };
 
+// Tinggi bar keranjang (beda di mobile & desktop), dipakai untuk posisi notifikasi
+// dan jarak bawah daftar produk supaya tidak saling menutupi
+const cartBarWrapper = ref<HTMLElement | null>(null);
+const cartBarHeight = ref(100);
+let cartBarObserver: ResizeObserver | null = null;
+
+const observeCartBar = () => {
+  if (!cartBarWrapper.value || typeof ResizeObserver === 'undefined') return;
+  cartBarObserver = new ResizeObserver(() => {
+    // offsetHeight 0 = halaman sedang disembunyikan (keep-alive)
+    const height = cartBarWrapper.value?.offsetHeight;
+    if (height) cartBarHeight.value = height;
+  });
+  cartBarObserver.observe(cartBarWrapper.value);
+};
+
 const handleWindowScroll = () => {
   if (typeof window !== 'undefined' && window.scrollY !== 0) {
     window.scrollTo(0, 0);
@@ -1828,6 +1849,7 @@ onMounted(() => {
   fetchProducts();
   fetchBestSellers();
   addViewportListeners();
+  observeCartBar();
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', handleGlobalKeydown);
   }
@@ -1846,6 +1868,7 @@ onDeactivated(() => {
 
 onUnmounted(() => {
   if (timeInterval) clearInterval(timeInterval);
+  cartBarObserver?.disconnect();
   removeViewportListeners();
   if (typeof window !== 'undefined') {
     window.removeEventListener('keydown', handleGlobalKeydown);
