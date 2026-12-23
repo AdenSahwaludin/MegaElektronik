@@ -709,7 +709,8 @@
         :style="{ 
           transform: `translateY(-${keyboardHeight}px)`,
           transition: 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
-          bottom: 'calc(1.5rem + env(safe-area-inset-bottom))'
+          // Naik ke atas bar keranjang saat bar tampil, supaya tidak menutupinya
+          bottom: `calc(${cartStore.items.length > 0 ? '7.5rem' : '1.5rem'} + env(safe-area-inset-bottom))`
         }"
       >
         <Icon name="lucide:check-circle" class="w-4 h-4 text-green-400 shrink-0" />
